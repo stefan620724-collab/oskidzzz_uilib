@@ -1,0 +1,569 @@
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+
+local UILib = {}
+UILib.__index = UILib
+
+-- Prevent duplicate executions automatically
+local existingGui = CoreGui:FindFirstChild("OliverSkidzzz_Unique_UI")
+if existingGui then
+    existingGui:Destroy()
+    -- Optional: You can add a quick notification trigger here if you have a custom toast system
+    warn("OliverSkidzzz UI: You've already executed this script! Reloading...")
+end
+
+-- Helper for sleek animations
+local function tween(object, info, properties)
+    local t = TweenService:Create(object, TweenInfo.new(unpack(info)), properties)
+    t:Play()
+    return t
+end
+
+-- Helper to make elements draggable
+local function makeDraggable(topBar, mainFrame)
+    local dragging, dragInput, dragStart, startPos
+    topBar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = mainFrame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then dragging = false end
+            end)
+        end
+    end)
+    topBar.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+    UIS.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - dragStart
+            mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+end
+
+function UILib.Init(gameTitle, accentColor)
+    local self = setmetatable({}, UILib)
+    self.Accent = accentColor or Color3.fromRGB(85, 170, 255)
+    self.Tabs = {}
+    self.ActiveTab = nil
+
+    -- Main Screen Gui
+    self.ScreenGui = Instance.new("ScreenGui")
+    self.ScreenGui.Name = "OliverSkidzzz_Unique_UI"
+    self.ScreenGui.ResetOnSpawn = false
+    self.ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    self.ScreenGui.Parent = CoreGui
+
+    -- Main Window Frame
+    self.MainFrame = Instance.new("Frame")
+    self.MainFrame.Name = "MainFrame"
+    self.MainFrame.Size = UDim2.new(0, 650, 0, 480)
+    self.MainFrame.Position = UDim2.new(0.5, -325, 0.5, -240)
+    self.MainFrame.BackgroundColor3 = Color3.fromRGB(54, 54, 54)
+    self.MainFrame.BorderSizePixel = 0
+    self.MainFrame.Parent = self.ScreenGui
+
+    local mainCorner = Instance.new("UICorner")
+    mainCorner.CornerRadius = UDim.new(0, 12)
+    mainCorner.Parent = self.MainFrame
+
+    -- Top Bar
+    self.TopBar = Instance.new("Frame")
+    self.TopBar.Name = "TopBar"
+    self.TopBar.Size = UDim2.new(1, -24, 0, 40)
+    self.TopBar.Position = UDim2.new(0, 12, 0, 12)
+    self.TopBar.BackgroundColor3 = Color3.fromRGB(115, 115, 115)
+    self.TopBar.Parent = self.MainFrame
+    makeDraggable(self.TopBar, self.MainFrame)
+
+    local barCorner = Instance.new("UICorner")
+    barCorner.CornerRadius = UDim.new(0, 8)
+    barCorner.Parent = self.TopBar
+
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, -100, 1, 0)
+    title.Position = UDim2.new(0, 12, 0, 0)
+    title.Text = "OliverSkidzzz - " .. gameTitle
+    title.TextColor3 = Color3.fromRGB(220, 220, 220)
+    title.Font = Enum.Font.SourceSansBold
+    title.TextSize = 18
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.BackgroundTransparency = 1
+    title.Parent = self.TopBar
+
+    -- Minimize Button (Yellow)
+    local minBtn = Instance.new("TextButton")
+    minBtn.Size = UDim2.new(0, 24, 0, 24)
+    minBtn.Position = UDim2.new(1, -64, 0, 8)
+    minBtn.BackgroundColor3 = Color3.fromRGB(255, 235, 0)
+    minBtn.Text = ""
+    minBtn.Parent = self.TopBar
+    Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 6)
+
+    local minimized = false
+    minBtn.MouseButton1Click:Connect(function()
+        minimized = not minimized
+        tween(self.MainFrame, {0.2}, {Size = minimized and UDim2.new(0, 650, 0, 64) or UDim2.new(0, 650, 0, 480)})
+        self.Sidebar.Visible = not minimized
+        self.ContainerFrame.Visible = not minimized
+    end)
+
+    -- Close Button (Red)
+    local closeBtn = Instance.new("TextButton")
+    closeBtn.Size = UDim2.new(0, 24, 0, 24)
+    closeBtn.Position = UDim2.new(1, -32, 0, 8)
+    closeBtn.BackgroundColor3 = Color3.fromRGB(255, 75, 75)
+    closeBtn.Text = ""
+    closeBtn.Parent = self.TopBar
+    Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
+    closeBtn.MouseButton1Click:Connect(function() self.ScreenGui:Destroy() end)
+
+    -- Sidebar Container
+    self.Sidebar = Instance.new("ScrollingFrame")
+    self.Sidebar.Size = UDim2.new(0, 140, 1, -76)
+    self.Sidebar.Position = UDim2.new(0, 12, 0, 64)
+    self.Sidebar.BackgroundColor3 = Color3.fromRGB(150, 150, 150)
+    self.Sidebar.BorderSizePixel = 0
+    self.Sidebar.ScrollBarThickness = 4
+    self.Sidebar.CanvasSize = UDim2.new(0, 0, 0, 0)
+    self.Sidebar.Parent = self.MainFrame
+    Instance.new("UICorner", self.Sidebar).CornerRadius = UDim.new(0, 8)
+
+    local sideLayout = Instance.new("UIListLayout")
+    sideLayout.Padding = UDim.new(0, 4)
+    sideLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    sideLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    sideLayout.Parent = self.Sidebar
+
+    local sidePadding = Instance.new("UIPadding")
+    sidePadding.PaddingTop = UDim.new(0, 6)
+    sidePadding.Parent = self.Sidebar
+
+    sideLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        self.Sidebar.CanvasSize = UDim2.new(0, 0, 0, sideLayout.AbsoluteContentSize.Y + 12)
+    end)
+
+    -- Elements Container Frame
+    self.ContainerFrame = Instance.new("Frame")
+    self.ContainerFrame.Size = UDim2.new(1, -176, 1, -76)
+    self.ContainerFrame.Position = UDim2.new(0, 164, 0, 64)
+    self.ContainerFrame.BackgroundTransparency = 1
+    self.ContainerFrame.Parent = self.MainFrame
+
+    return self
+end
+
+function UILib:CreateTab(name, iconId)
+    local tab = { Sections = {} }
+    
+    -- Visual Button in Sidebar
+    local tabBtn = Instance.new("TextButton")
+    tabBtn.Size = UDim2.new(0, 124, 0, 32)
+    tabBtn.BackgroundColor3 = Color3.fromRGB(120, 120, 120)
+    tabBtn.Text = ""
+    tabBtn.AutoButtonColor = false
+    tabBtn.Parent = self.Sidebar
+    Instance.new("UICorner", tabBtn).CornerRadius = UDim.new(0, 6)
+
+    local tabLabel = Instance.new("TextLabel")
+    tabLabel.Size = iconId and UDim2.new(1, -28, 1, 0) or UDim2.new(1, -12, 1, 0)
+    tabLabel.Position = iconId and UDim2.new(0, 24, 0, 0) or UDim2.new(0, 6, 0, 0)
+    tabLabel.Text = name
+    tabLabel.TextColor3 = Color3.fromRGB(50, 50, 50)
+    tabLabel.Font = Enum.Font.SourceSansBold
+    tabLabel.TextSize = 15
+    tabLabel.TextXAlignment = Enum.TextXAlignment.Left
+    tabLabel.BackgroundTransparency = 1
+    tabLabel.Parent = tabBtn
+
+    if iconId then
+        local tabIcon = Instance.new("ImageLabel")
+        tabIcon.Size = UDim2.new(0, 16, 0, 16)
+        tabIcon.Position = UDim2.new(0, 4, 0.5, -8)
+        tabIcon.BackgroundTransparency = 1
+        tabIcon.Image = "rbxassetid://" .. tostring(iconId)
+        tabIcon.Parent = tabBtn
+    end
+
+    -- Tab Content Canvas
+    local page = Instance.new("ScrollingFrame")
+    page.Size = UDim2.new(1, 0, 1, 0)
+    page.BackgroundTransparency = 1
+    page.Visible = false
+    page.ScrollBarThickness = 4
+    page.CanvasSize = UDim2.new(0, 0, 0, 0)
+    page.Parent = self.ContainerFrame
+
+    local pageLayout = Instance.new("UIListLayout")
+    pageLayout.Padding = UDim.new(0, 10)
+    pageLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    pageLayout.Parent = page
+
+    pageLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        page.CanvasSize = UDim2.new(0, 0, 0, pageLayout.AbsoluteContentSize.Y + 10)
+    end)
+
+    local function selectTab()
+        if self.ActiveTab then
+            self.ActiveTab.Page.Visible = false
+            tween(self.ActiveTab.Button, {0.15}, {BackgroundColor3 = Color3.fromRGB(120, 120, 120)})
+            self.ActiveTab.Label.TextColor3 = Color3.fromRGB(50, 50, 50)
+        end
+        self.ActiveTab = { Page = page, Button = tabBtn, Label = tabLabel }
+        page.Visible = true
+        tween(tabBtn, {0.15}, {BackgroundColor3 = Color3.fromRGB(80, 80, 80)})
+        tabLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    end
+
+    tabBtn.MouseButton1Click:Connect(selectTab)
+    if not self.ActiveTab then selectTab() end
+
+    -- Tab Object Functions
+    function tab:CreateSection(secName, secIconId)
+        local sec = {}
+        
+        local secFrame = Instance.new("Frame")
+        secFrame.Size = UDim2.new(1, 0, 0, 40) -- Resizes dynamically
+        secFrame.BackgroundColor3 = Color3.fromRGB(150, 150, 150)
+        secFrame.Parent = page
+        Instance.new("UICorner", secFrame).CornerRadius = UDim.new(0, 8)
+
+        local secLayout = Instance.new("UIListLayout")
+        secLayout.Padding = UDim.new(0, 8)
+        secLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+        secLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        secLayout.Parent = secFrame
+
+        local secPadding = Instance.new("UIPadding")
+        secPadding.PaddingTop = UDim.new(0, 32)
+        secPadding.PaddingBottom = UDim.new(0, 10)
+        secPadding.Parent = secFrame
+
+        -- Section Header Title
+        local secTitle = Instance.new("TextLabel")
+        secTitle.Size = UDim2.new(1, -20, 0, 24)
+        secTitle.Position = UDim2.new(0, 10, 0, 4)
+        secTitle.Text = secName
+        secTitle.TextColor3 = Color3.fromRGB(60, 60, 60)
+        secTitle.Font = Enum.Font.SourceSansBold
+        secTitle.TextSize = 16
+        secTitle.TextXAlignment = Enum.TextXAlignment.Left
+        secTitle.BackgroundTransparency = 1
+        secTitle.Parent = secFrame
+
+        if secIconId then
+            secTitle.Position = UDim2.new(0, 30, 0, 4)
+            local secIcon = Instance.new("ImageLabel")
+            secIcon.Size = UDim2.new(0, 16, 0, 16)
+            secIcon.Position = UDim2.new(0, 10, 0, 8)
+            secIcon.BackgroundTransparency = 1
+            secIcon.Image = "rbxassetid://" .. tostring(secIconId)
+            secIcon.Parent = secFrame
+        end
+
+        secLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+            secFrame.Size = UDim2.new(1, 0, 0, secLayout.AbsoluteContentSize.Y + 42)
+        end)
+
+        -- Section Elements
+        function sec:AddLabel(text)
+            local lbl = Instance.new("TextLabel")
+            lbl.Size = UDim2.new(1, -20, 0, 20)
+            lbl.Text = text
+            lbl.TextColor3 = Color3.fromRGB(35, 35, 35)
+            lbl.Font = Enum.Font.SourceSans
+            lbl.TextSize = 16
+            lbl.TextXAlignment = Enum.TextXAlignment.Left
+            lbl.BackgroundTransparency = 1
+            lbl.Parent = secFrame
+            return lbl
+        end
+
+        function sec:AddParagraph(text)
+            local pFrame = Instance.new("Frame")
+            pFrame.Size = UDim2.new(1, -20, 0, 50)
+            pFrame.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+            pFrame.Parent = secFrame
+            Instance.new("UICorner", pFrame).CornerRadius = UDim.new(0, 6)
+
+            local lbl = Instance.new("TextLabel")
+            lbl.Size = UDim2.new(1, -16, 1, -12)
+            lbl.Position = UDim2.new(0, 8, 0, 6)
+            lbl.Text = text
+            lbl.TextColor3 = Color3.fromRGB(45, 45, 45)
+            lbl.Font = Enum.Font.SourceSans
+            lbl.TextSize = 15
+            lbl.TextWrapped = true
+            lbl.TextXAlignment = Enum.TextXAlignment.Left
+            lbl.TextYAlignment = Enum.TextYAlignment.Top
+            lbl.BackgroundTransparency = 1
+            lbl.Parent = pFrame
+
+            -- Autosize paragraph frame based on content height
+            lbl:GetPropertyChangedSignal("TextBounds"):Connect(function()
+                pFrame.Size = UDim2.new(1, -20, 0, lbl.TextBounds.Y + 16)
+            end)
+            return pFrame
+        end
+
+        function sec:AddButton(text, callback)
+            local btn = Instance.new("TextButton")
+            btn.Size = UDim2.new(1, -20, 0, 32)
+            btn.BackgroundColor3 = Color3.fromRGB(110, 110, 110)
+            btn.Text = text
+            btn.TextColor3 = Color3.fromRGB(240, 240, 240)
+            btn.Font = Enum.Font.SourceSansBold
+            btn.TextSize = 15
+            btn.Parent = secFrame
+            Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+
+            btn.MouseButton1Click:Connect(function()
+                tween(btn, {0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out}, {BackgroundColor3 = self.Accent})
+                task.wait(0.1)
+                tween(btn, {0.1}, {BackgroundColor3 = Color3.fromRGB(110, 110, 110)})
+                callback()
+            end)
+        end
+
+        function sec:AddSlider(text, min, max, default, callback)
+            local sliderContainer = Instance.new("Frame")
+            sliderContainer.Size = UDim2.new(1, -20, 0, 45)
+            sliderContainer.BackgroundTransparency = 1
+            sliderContainer.Parent = secFrame
+
+            local title = Instance.new("TextLabel")
+            title.Size = UDim2.new(1, 0, 0, 20)
+            title.Text = text .. " " .. tostring(default) .. " so funny"
+            title.TextColor3 = Color3.fromRGB(35, 35, 35)
+            title.Font = Enum.Font.SourceSans
+            title.TextSize = 15
+            title.TextXAlignment = Enum.TextXAlignment.Left
+            title.BackgroundTransparency = 1
+            title.Parent = sliderContainer
+
+            local track = Instance.new("Frame")
+            track.Size = UDim2.new(1, -40, 0, 8)
+            track.Position = UDim2.new(0, 0, 0, 26)
+            track.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
+            track.Parent = sliderContainer
+            Instance.new("UICorner", track).CornerRadius = UDim.new(0, 4)
+
+            local fill = Instance.new("Frame")
+            fill.Size = UDim2.new((default - min) / (max - min), 0, 1, 0)
+            fill.BackgroundColor3 = self.Accent
+            fill.Parent = track
+            Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 4)
+
+            local knob = Instance.new("Frame")
+            knob.Size = UDim2.new(0, 14, 0, 14)
+            knob.Position = UDim2.new((default - min) / (max - min), -7, 0.5, -7)
+            knob.BackgroundColor3 = Color3.fromRGB(110, 110, 110)
+            knob.Parent = track
+            Instance.new("UICorner", knob).CornerRadius = UDim.new(0, 4)
+
+            local valLabel = Instance.new("TextLabel")
+            valLabel.Size = UDim2.new(0, 30, 0, 20)
+            valLabel.Position = UDim2.new(1, -30, 0, 20)
+            valLabel.Text = tostring(default)
+            valLabel.TextColor3 = Color3.fromRGB(35, 35, 35)
+            valLabel.Font = Enum.Font.SourceSansItalic
+            valLabel.TextSize = 15
+            valLabel.TextXAlignment = Enum.TextXAlignment.Right
+            valLabel.BackgroundTransparency = 1
+            valLabel.Parent = sliderContainer
+
+            local dragging = false
+            local function updateSlider(input)
+                local ratio = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteWidth, 0, 1)
+                local rawValue = min + (max - min) * ratio
+                local value = math.floor(rawValue)
+                
+                fill.Size = UDim2.new(ratio, 0, 1, 0)
+                knob.Position = UDim2.new(ratio, -7, 0.5, -7)
+                title.Text = text .. " " .. value .. " so funny"
+                valLabel.Text = tostring(value)
+                callback(value)
+            end
+
+            knob.InputBegan:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = true end
+            end)
+            UIS.InputEnded:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+            end)
+            UIS.InputChanged:Connect(function(input)
+                if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+                    updateSlider(input)
+                end
+            end)
+        end
+
+        function sec:AddDropdown(text, options, callback)
+            local dropContainer = Instance.new("Frame")
+            dropContainer.Size = UDim2.new(1, -20, 0, 55)
+            dropContainer.BackgroundTransparency = 1
+            dropContainer.ZIndex = 5
+            dropContainer.Parent = secFrame
+
+            local title = Instance.new("TextLabel")
+            title.Size = UDim2.new(1, 0, 0, 20)
+            title.Text = text
+            title.TextColor3 = Color3.fromRGB(35, 35, 35)
+            title.Font = Enum.Font.SourceSans
+            title.TextSize = 15
+            title.TextXAlignment = Enum.TextXAlignment.Left
+            title.BackgroundTransparency = 1
+            title.Parent = dropContainer
+
+            local box = Instance.new("TextButton")
+            box.Size = UDim2.new(1, 0, 0, 28)
+            box.Position = UDim2.new(0, 0, 0, 22)
+            box.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+            box.Text = "  " .. options[1]
+            box.TextColor3 = Color3.fromRGB(220, 220, 220)
+            box.Font = Enum.Font.SourceSans
+            box.TextSize = 15
+            box.TextXAlignment = Enum.TextXAlignment.Left
+            box.Parent = dropContainer
+            Instance.new("UICorner", box).CornerRadius = UDim.new(0, 4)
+
+            local arrow = Instance.new("TextLabel")
+            arrow.Size = UDim2.new(0, 20, 1, 0)
+            arrow.Position = UDim2.new(1, -20, 0, 0)
+            arrow.Text = "v"
+            arrow.TextColor3 = Color3.fromRGB(200, 200, 200)
+            arrow.Font = Enum.Font.SourceSans
+            arrow.TextSize = 14
+            arrow.BackgroundTransparency = 1
+            arrow.Parent = box
+
+            local listFrame = Instance.new("Frame")
+            listFrame.Size = UDim2.new(1, 0, 0, 0)
+            listFrame.Position = UDim2.new(0, 0, 1, 2)
+            listFrame.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
+            listFrame.BorderSizePixel = 0
+            listFrame.ClipsDescendants = true
+            listFrame.ZIndex = 6
+            listFrame.Parent = box
+            Instance.new("UICorner", listFrame).CornerRadius = UDim.new(0, 4)
+
+            local listLayout = Instance.new("UIListLayout")
+            listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+            listLayout.Parent = listFrame
+
+            local isOpen = false
+            local function toggleDropdown()
+                isOpen = not isOpen
+                local targetHeight = isOpen and (#options * 26) or 0
+                tween(listFrame, {0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out}, {Size = UDim2.new(1, 0, 0, targetHeight)})
+            end
+
+            box.MouseButton1Click:Connect(toggleDropdown)
+
+            for _, opt in ipairs(options) do
+                local optBtn = Instance.new("TextButton")
+                optBtn.Size = UDim2.new(1, 0, 0, 26)
+                optBtn.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
+                optBtn.BorderSizePixel = 0
+                -- Truncate string with ellipsis if it's too long
+                optBtn.Text = "  " .. (string.len(opt) > 18 and string.sub(opt, 1, 15) .. "..." or opt)
+                optBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+                optBtn.Font = Enum.Font.SourceSans
+                optBtn.TextSize = 14
+                optBtn.TextXAlignment = Enum.TextXAlignment.Left
+                optBtn.ZIndex = 7
+                optBtn.Parent = listFrame
+
+                optBtn.MouseButton1Click:Connect(function()
+                    box.Text = "  " .. (string.len(opt) > 18 and string.sub(opt, 1, 15) .. "..." or opt)
+                    toggleDropdown()
+                    callback(opt)
+                end)
+            end
+        end
+
+        function sec:AddColorPicker(text, defaultColor, callback)
+            local cpContainer = Instance.new("Frame")
+            cpContainer.Size = UDim2.new(1, -20, 0, 110)
+            cpContainer.BackgroundTransparency = 1
+            cpContainer.Parent = secFrame
+
+            local title = Instance.new("TextLabel")
+            title.Size = UDim2.new(0, 120, 0, 20)
+            title.Text = text
+            title.TextColor3 = Color3.fromRGB(35, 35, 35)
+            title.Font = Enum.Font.SourceSans
+            title.TextSize = 15
+            title.TextXAlignment = Enum.TextXAlignment.Left
+            title.BackgroundTransparency = 1
+            title.Parent = cpContainer
+
+            local desc = Instance.new("TextLabel")
+            desc.Size = UDim2.new(1, -150, 0, 40)
+            desc.Position = UDim2.new(0, 140, 0, 30)
+            desc.Text = "- the dot is what the color is pointing to"
+            desc.TextColor3 = Color3.fromRGB(55, 55, 55)
+            desc.Font = Enum.Font.SourceSans
+            desc.TextSize = 15
+            desc.TextWrapped = true
+            desc.TextXAlignment = Enum.TextXAlignment.Left
+            desc.BackgroundTransparency = 1
+            desc.Parent = cpContainer
+
+            -- Color Canvas using requested asset ID
+            local palette = Instance.new("ImageButton")
+            palette.Size = UDim2.new(0, 120, 0, 80)
+            palette.Position = UDim2.new(0, 0, 0, 24)
+            palette.Image = "rbxassetid://130075904637614"
+            palette.Parent = cpContainer
+            Instance.new("UICorner", palette).CornerRadius = UDim.new(0, 4)
+
+            -- Color Target Pointer (Sleek Circle Indicator)
+            local pointer = Instance.new("Frame")
+            pointer.Size = UDim2.new(0, 8, 0, 8)
+            pointer.Position = UDim2.new(0.5, -4, 0.5, -4)
+            pointer.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+            pointer.BorderSizePixel = 1
+            pointer.BorderColor3 = Color3.fromRGB(0, 0, 0)
+            pointer.Parent = palette
+            Instance.new("UICorner", pointer).CornerRadius = UDim.new(1, 0)
+
+            local selecting = false
+            local function updateColor(input)
+                local xRatio = math.clamp((input.Position.X - palette.AbsolutePosition.X) / palette.AbsoluteWidth, 0, 1)
+                local yRatio = math.clamp((input.Position.Y - palette.AbsolutePosition.Y) / palette.AbsoluteHeight, 0, 1)
+                pointer.Position = UDim2.new(xRatio, -4, yRatio, -4)
+                
+                -- Approximate color selection logic based on the 2D gradient bitmap asset
+                local selectedColor = Color3.fromHSV(xRatio, 1 - yRatio, 1)
+                callback(selectedColor)
+            end
+
+            palette.InputBegan:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                    selecting = true
+                    updateColor(input)
+                end
+            end)
+            UIS.InputEnded:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 then selecting = false end
+            end)
+            UIS.InputChanged:Connect(function(input)
+                if selecting and input.UserInputType == Enum.UserInputType.MouseMovement then
+                    updateColor(input)
+                end
+            end)
+        end
+
+        return sec
+    end
+
+    return tab
+end
+
+return UILib
