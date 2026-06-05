@@ -13,6 +13,7 @@ task.spawn(pcall, function()
     ContentProvider:PreloadAsync({WhiteFadeAsset, BlackFadeAsset, VerticalHueAsset}) 
 end)
 
+-- Restored permanent default theme colors
 local Colors = {
     Background = Color3.fromRGB(30, 32, 35),
     Outline = Color3.fromRGB(50, 52, 55),
@@ -23,13 +24,12 @@ local Colors = {
     WindowRed = Color3.fromRGB(250, 80, 80),
     WindowYellow = Color3.fromRGB(250, 200, 60)
 }
+UILib.Colors = Colors
 
--- Ensure a master screen container exists globally for standalone notifications
 local MasterScreenGui = CoreGui:FindFirstChild("BrainrotSuiteGlobal") or Instance.new("ScreenGui", CoreGui)
 MasterScreenGui.Name = "BrainrotSuiteGlobal"
 MasterScreenGui.ResetOnSpawn = false
 
--- Dedicated Notification Registry Panel
 local NotifContainer = MasterScreenGui:FindFirstChild("NotifContainer")
 if not NotifContainer then
     NotifContainer = Instance.new("Frame", MasterScreenGui)
@@ -48,7 +48,7 @@ function UILib:Notification(title, text, duration)
     duration = duration or 4
     
     local NotifCard = Instance.new("Frame", NotifContainer)
-    NotifCard.Size = UDim2.new(1, 0, 0, 0) -- Starts at 0 height for expansion animation
+    NotifCard.Size = UDim2.new(1, 0, 0, 0)
     NotifCard.BackgroundColor3 = Colors.Background
     NotifCard.ClipsDescendants = true
     
@@ -58,7 +58,6 @@ function UILib:Notification(title, text, duration)
     CardStroke.Color = Colors.Outline
     CardStroke.Thickness = 1
     
-    -- Accent accentuation tab line
     local AccentLine = Instance.new("Frame", NotifCard)
     AccentLine.Size = UDim2.new(0, 3, 1, 0)
     AccentLine.BackgroundColor3 = Colors.Accent
@@ -86,7 +85,6 @@ function UILib:Notification(title, text, duration)
     DescLabel.TextXAlignment = Enum.TextXAlignment.Left
     DescLabel.TextYAlignment = Enum.TextYAlignment.Top
 
-    -- Slide/Grow animation entry
     NotifCard.BackgroundTransparency = 1
     TitleLabel.TextTransparency = 1
     DescLabel.TextTransparency = 1
@@ -191,20 +189,35 @@ function UILib:CreateWindow(windowTitle)
     MainStroke.Color = Colors.Outline
     MainStroke.Thickness = 1.2
 
-    -- Draggable Binding
-    local dragStart, startPos, dragging
-    MainFrame.InputBegan:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 then 
-            dragging = true dragStart = i.Position startPos = MainFrame.Position 
+    -- UPDATED DRAGGING SYSTEM: Cross-platform mobile touch and PC mouse support
+    local dragStart, startPos
+    local dragging = false
+    
+    MainFrame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then 
+            dragging = true 
+            dragStart = input.Position 
+            startPos = MainFrame.Position 
+            
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
         end
     end)
-    UIS.InputChanged:Connect(function(i)
-        if dragging and i.UserInputType == Enum.UserInputType.MouseMovement then
-            local delta = i.Position - dragStart
-            MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    
+    UIS.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            MainFrame.Position = UDim2.new(
+                startPos.X.Scale, 
+                startPos.X.Offset + delta.X, 
+                startPos.Y.Scale, 
+                startPos.Y.Offset + delta.Y
+            )
         end
     end)
-    UIS.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end end)
 
     -- Header Panel
     local Header = Instance.new("Frame", MainFrame)
@@ -231,13 +244,12 @@ function UILib:CreateWindow(windowTitle)
 
     local Minimized = false
     
-    -- FIXED SIDEBAR: Set up as a flawless nested scrolling window module perfectly aligned with the layout
     local Sidebar = Instance.new("ScrollingFrame", MainFrame)
     Sidebar.Size = UDim2.new(0, 120, 1, -50)
     Sidebar.Position = UDim2.new(0, 12, 0, 44)
     Sidebar.BackgroundColor3 = Colors.ContainerBg
     Sidebar.BorderSizePixel = 0
-    Sidebar.ScrollBarThickness = 0 -- Perfectly clean hidden track bounds
+    Sidebar.ScrollBarThickness = 0
     Sidebar.CanvasSize = UDim2.new(0, 0, 0, 0)
     Sidebar.ClipsDescendants = true
     Instance.new("UICorner", Sidebar).CornerRadius = UDim.new(0, 6)
@@ -439,13 +451,20 @@ function UILib:CreateWindow(windowTitle)
             end
 
             Track.InputBegan:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then sliding = true updateSlider(input) end
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then 
+                    sliding = true 
+                    updateSlider(input) 
+                end
             end)
             UIS.InputChanged:Connect(function(input)
-                if sliding and input.UserInputType == Enum.UserInputType.MouseMovement then updateSlider(input) end
+                if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then 
+                    updateSlider(input) 
+                end
             end)
             UIS.InputEnded:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then sliding = false end
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then 
+                    sliding = false 
+                end
             end)
         end
 
@@ -639,19 +658,25 @@ function UILib:CreateWindow(windowTitle)
             end
 
             SVBox.InputBegan:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then trackingBox = true handleBoxInput(input) end
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then 
+                    trackingBox = true 
+                    handleBoxInput(input) 
+                end
             end)
             HueSlider.InputBegan:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then trackingSlider = true handleSliderInput(input) end
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then 
+                    trackingSlider = true 
+                    handleSliderInput(input) 
+                end
             end)
             UIS.InputChanged:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseMovement then
+                if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
                     if trackingBox then handleBoxInput(input)
                     elseif trackingSlider then handleSliderInput(input) end
                 end
             end)
             UIS.InputEnded:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then 
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then 
                     trackingBox = false trackingSlider = false 
                 end
             end)
