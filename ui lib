@@ -26,7 +26,7 @@ local Colors = {
 }
 
 function UILib:Notification(title, text, duration)
-    local notificationScript = pcall(function()
+    pcall(function()
         game:GetService("StarterGui"):SetCore("SendNotification", {
             Title = title,
             Text = text,
@@ -36,7 +36,6 @@ function UILib:Notification(title, text, duration)
 end
 
 function UILib:KeySystem(expectedKey, onSuccess)
-    -- Simple built-in bypass verification shield wrapper
     local ScreenGui = Instance.new("ScreenGui", CoreGui)
     ScreenGui.Name = "SuiteEngine_KeyShield"
     
@@ -108,6 +107,7 @@ function UILib:CreateWindow(windowTitle)
     MainFrame.Position = UDim2.new(0.5, -260, 0.5, -170)
     MainFrame.BackgroundColor3 = Colors.Background
     MainFrame.BorderSizePixel = 0
+    MainFrame.ClipsDescendants = true
 
     local MainCorner = Instance.new("UICorner", MainFrame)
     MainCorner.CornerRadius = UDim.new(0, 10)
@@ -154,21 +154,20 @@ function UILib:CreateWindow(windowTitle)
     CloseBtn.MouseButton1Click:Connect(function() ScreenGui:Destroy() end)
 
     local Minimized = false
-    local Sidebar = Instance.new("Frame", MainFrame)
+    
+    -- FIXED SIDEBAR CONTAINER (Properly parented inside MainFrame bounds)
+    local Sidebar = Instance.new("ScrollingFrame", MainFrame)
     Sidebar.Size = UDim2.new(0, 130, 1, -38)
     Sidebar.Position = UDim2.new(0, 0, 0, 38)
     Sidebar.BackgroundColor3 = Colors.ContainerBg
     Sidebar.BorderSizePixel = 0
+    Sidebar.ScrollBarThickness = 2
+    Sidebar.ScrollBarImageColor3 = Colors.Outline
+    Sidebar.CanvasSize = UDim2.new(0, 0, 0, 0)
+    Sidebar.ClipsDescendants = true
     
     local SidebarCorner = Instance.new("UICorner", Sidebar)
     SidebarCorner.CornerRadius = UDim.new(0, 10)
-    
-    -- Bottom overlap hide panel for clean side geometry layout
-    local OverlayFix = Instance.new("Frame", Sidebar)
-    OverlayFix.Size = UDim2.new(0, 15, 1, 0)
-    OverlayFix.Position = UDim2.new(1, -15, 0, 0)
-    OverlayFix.BackgroundColor3 = Colors.ContainerBg
-    OverlayFix.BorderSizePixel = 0
 
     local TabsContainer = Instance.new("Frame", MainFrame)
     TabsContainer.Size = UDim2.new(1, -142, 1, -50)
@@ -190,17 +189,22 @@ function UILib:CreateWindow(windowTitle)
     end)
 
     local TabButtonsLayout = Instance.new("UIListLayout", Sidebar)
-    TabButtonsLayout.Padding = UDim.new(0, 4)
+    TabButtonsLayout.Padding = UDim.new(0, 6)
     TabButtonsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    TabButtonsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 
     local Insets = Instance.new("UIPadding", Sidebar)
     Insets.PaddingTop = UDim.new(0, 8)
+
+    TabButtonsLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        Sidebar.CanvasSize = UDim2.new(0, 0, 0, TabButtonsLayout.AbsoluteContentSize.Y + 16)
+    end)
 
     local WindowObj = {Tabs = {}, FirstTab = nil}
 
     function WindowObj:CreateTab(tabName)
         local TabButton = Instance.new("TextButton", Sidebar)
-        TabButton.Size = UDim2.new(1, -16, 0, 32)
+        TabButton.Size = UDim2.new(1, -16, 0, 34)
         TabButton.BackgroundColor3 = Colors.Background
         TabButton.Text = tabName
         TabButton.TextColor3 = Colors.TextMuted
@@ -461,9 +465,6 @@ function UILib:CreateWindow(windowTitle)
             end)
         end
 
-        -----------------------------------------------------------------
-        -- FULLY INTEGRATED LAYERED CHROMATICITY MATRIX COMPONENT
-        -----------------------------------------------------------------
         function TabObj:CreateColorPicker(text, defaultColor, callback)
             local PickerContainerFrame = Instance.new("Frame", ScrollingFrame)
             PickerContainerFrame.Size = UDim2.new(1, -6, 0, 150)
@@ -488,21 +489,18 @@ function UILib:CreateWindow(windowTitle)
             Instance.new("UICorner", Preview).CornerRadius = UDim.new(0, 4)
             Instance.new("UIStroke", Preview).Color = Colors.Outline
 
-            -- 1. Base Solid Dynamic Hue Tracking Box Frame
             local SVBox = Instance.new("ImageButton", PickerContainerFrame)
             SVBox.Size = UDim2.new(1, -54, 1, -44)
             SVBox.Position = UDim2.new(0, 12, 0, 34)
             SVBox.AutoButtonColor = false
             Instance.new("UICorner", SVBox).CornerRadius = UDim.new(0, 4)
 
-            -- 2. White Fade Overlay (Left White -> Right Transparent)
             local WhiteFade = Instance.new("ImageLabel", SVBox)
             WhiteFade.Size = UDim2.new(1, 0, 1, 0)
             WhiteFade.BackgroundTransparency = 1
             WhiteFade.Image = WhiteFadeAsset
             Instance.new("UICorner", WhiteFade).CornerRadius = UDim.new(0, 4)
 
-            -- 3. Black Fade Overlay (Bottom Black -> Top Transparent)
             local BlackFade = Instance.new("ImageLabel", SVBox)
             BlackFade.Size = UDim2.new(1, 0, 1, 0)
             BlackFade.BackgroundTransparency = 1
@@ -519,7 +517,6 @@ function UILib:CreateWindow(windowTitle)
             DotStroke.Thickness = 1.5
             DotStroke.Color = Color3.new(0, 0, 0)
 
-            -- 4. Rainbow Scale Strip Elements
             local HueSlider = Instance.new("ImageButton", PickerContainerFrame)
             HueSlider.Size = UDim2.new(0, 20, 1, -44)
             HueSlider.Position = UDim2.new(1, -32, 0, 34)
@@ -534,7 +531,6 @@ function UILib:CreateWindow(windowTitle)
             Instance.new("UICorner", SliderArrow).CornerRadius = UDim.new(0, 2)
             Instance.new("UIStroke", SliderArrow).Color = Color3.new(0, 0, 0)
 
-            -- Initialize starting parameters natively from your default color input
             local startingH, startingS, startingV = Color3.toHSV(Preview.BackgroundColor3)
             local currentH, currentS, currentV = startingH, startingS, startingV
 
